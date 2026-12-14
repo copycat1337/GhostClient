@@ -1,0 +1,11 @@
+# Build output — never commit these
+release/
+dist/
+out/
+windows/
+linux/
+*.exe
+*.AppImage
+*.zip
+*.blockmap
+latest*.yml

@@ -1,0 +1,91 @@
+{
+  "name": "torn-war-panel",
+  "version": "1.0.0",
+  "description": "Electron desktop app that embeds the Torn City browser and overlays a live war / chain panel on top.",
+  "main": "main.js",
+  "author": "You",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev",
+    "dist": "electron-builder",
+    "dist:win": "electron-builder --win",
+    "dist:mac": "electron-builder --mac",
+    "dist:linux": "electron-builder --linux"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^26.18.0"
+  },
+  "dependencies": {
+    "electron-store": "^8.2.0"
+  },
+  "build": {
+    "appId": "com.zai.tornwarpanel",
+    "productName": "Torn War Panel",
+    "publish": {
+      "provider": "github",
+      "releaseType": "draft"
+    },
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "settings-preload.js",
+      "torn-preload.js",
+      "src/**/*",
+      "assets/**/*",
+      "scripts/**/*",
+      "!scripts/ensure-electron.js",
+      "package.json"
+    ],
+    "asar": true,
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ],
+      "icon": "build/icons",
+      "artifactName": "TornWarPanel-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "allowElevation": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Torn War Panel"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": ["x64", "arm64"]
+        }
+      ],
+      "icon": "build/icons",
+      "category": "public.app-category.games",
+      "artifactName": "TornWarPanel-${version}-${arch}.${ext}"
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": ["x64"]
+        }
+      ],
+      "icon": "build/icons",
+      "category": "Game",
+      "maintainer": "Torn War Panel",
+      "executableName": "torn-war-panel",
+      "syncDesktopName": true,
+      "artifactName": "TornWarPanel-${version}.${ext}"
+    }
+  }
+}

@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self';"
+    />
+    <title>Settings</title>
+    <link rel="stylesheet" href="settings.css" />
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>Torn War Panel — Settings</h1>
+
+      <section>
+        <label for="api-key">Torn API Key</label>
+        <input type="password" id="api-key" placeholder="Paste your Torn API key here" autocomplete="off" />
+        <p class="hint">
+          Get one at
+          <a href="#" id="api-key-link">https://www.torn.com/preferences.php#tab=api</a>
+          (scroll to the API Key section). Stored locally on this machine only and only ever sent to
+          <code>api.torn.com</code>.
+        </p>
+        <p class="hint">
+          <strong>Tip:</strong> for the online members count and ranked wars to work, your API key needs
+          <em>Limited Access</em> or higher AND your faction position needs the
+          <em>Faction API Access</em> permission (ask your leader).
+        </p>
+      </section>
+
+      <hr />
+
+      <section>
+        <label>Show in panel</label>
+        <div class="toggles">
+          <label class="toggle"><input type="checkbox" id="show-player" /><span>Player bars</span></label>
+          <label class="toggle"><input type="checkbox" id="show-travel" /><span>Travel</span></label>
+          <label class="toggle"><input type="checkbox" id="show-faction" /><span>Faction card</span></label>
+          <label class="toggle"><input type="checkbox" id="show-chain" /><span>Chain</span></label>
+          <label class="toggle"><input type="checkbox" id="show-war" /><span>Ranked war</span></label>
+          <label class="toggle"><input type="checkbox" id="show-news" /><span>News ticker</span></label>
+        </div>
+      </section>
+
+      <hr />
+
+      <section>
+        <label>Chain alarm</label>
+        <div class="toggles">
+          <label class="toggle"><input type="checkbox" id="alarm-enabled" /><span>Enabled</span></label>
+          <label class="toggle"><input type="checkbox" id="alarm-sound" /><span>Audio beep (3 tones)</span></label>
+          <label class="toggle"><input type="checkbox" id="alarm-visual" /><span>Red screen flash overlay</span></label>
+        </div>
+        <label for="alarm-seconds" class="sub-label">Trigger when hit window is below (seconds):</label>
+        <input type="number" id="alarm-seconds" min="5" max="600" step="5" />
+        <label for="alarm-volume" class="sub-label">Beep volume: <span id="alarm-volume-val">50</span>%</label>
+        <input type="range" id="alarm-volume" min="0" max="100" step="5" />
+      </section>
+
+      <hr />
+
+      <section>
+        <label>Travel alerts</label>
+        <div class="toggles">
+          <label class="toggle"><input type="checkbox" id="travel-alerts" /><span>Notify on arrival</span></label>
+        </div>
+      </section>
+
+      <hr />
+
+      <section>
+        <label>Userscripts</label>
+        <p class="hint">
+          Paste a Tampermonkey / Greasemonkey script below, give it a filename,
+          and click Save. The script is stored locally and injected into the
+          Torn browser view automatically on the next page load.
+        </p>
+        <input type="text" id="script-name" placeholder="my-script.js" autocomplete="off" />
+        <textarea id="script-content" rows="8" placeholder="// ==UserScript==
+// @name    My Script
+// @match   https://www.torn.com/*
+// @grant   GM_xmlhttpRequest
+// ==/UserScript==
+
+// Your code here..."></textarea>
+        <div class="script-actions">
+          <button id="btn-save-script" class="btn">Save Script</button>
+          <button id="btn-new-script" class="btn btn-ghost">New</button>
+        </div>
+        <div id="script-list" class="script-list"></div>
+      </section>
+
+      <div class="actions">
+        <button id="btn-clear" class="btn btn-ghost">Clear Key</button>
+        <button id="btn-cancel" class="btn btn-ghost">Cancel</button>
+        <button id="btn-save" class="btn">Save &amp; Validate</button>
+      </div>
+
+      <div id="message" class="message hidden"></div>
+    </div>
+
+    <script src="settings.js"></script>
+  </body>
+</html>

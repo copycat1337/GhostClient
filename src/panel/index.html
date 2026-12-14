@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self';"
+    />
+    <title>Torn War Panel</title>
+    <link rel="stylesheet" href="panel.css" />
+  </head>
+  <body>
+    <div id="panel">
+      <!-- Faction + online members -->
+      <div class="cell cell-faction" id="cell-faction">
+        <div class="cell-label">FACTION</div>
+        <div class="cell-value" id="faction-name">—</div>
+        <div class="online-line" id="online-line">
+          <span class="online-dot"></span>
+          <span id="online-count" class="mono">—/—</span>
+          <span class="online-label">online</span>
+        </div>
+      </div>
+
+      <!-- Player bars (energy / nerve / HP) -->
+      <div class="cell cell-player" id="cell-player">
+        <div class="cell-label">PLAYER</div>
+        <div class="bar-row">
+          <span class="bar-key">EN</span>
+          <span class="bar-val mono" id="energy-val">—</span>
+          <div class="bar"><div class="bar-fill bar-energy" id="energy-fill"></div></div>
+        </div>
+        <div class="bar-row">
+          <span class="bar-key">NE</span>
+          <span class="bar-val mono" id="nerve-val">—</span>
+          <div class="bar"><div class="bar-fill bar-nerve" id="nerve-fill"></div></div>
+        </div>
+        <div class="bar-row">
+          <span class="bar-key">HP</span>
+          <span class="bar-val mono" id="life-val">—</span>
+          <div class="bar"><div class="bar-fill bar-life" id="life-fill"></div></div>
+        </div>
+      </div>
+
+      <!-- Cooldowns (drug / booster / medical) — bar rows like player bars -->
+      <div class="cell cell-cooldowns" id="cell-cooldowns">
+        <div class="cell-label">COOLDOWNS</div>
+        <div class="cd-bar-row">
+          <span class="cd-bar-key">DR</span>
+          <div class="cd-bar"><div class="cd-bar-fill cd-drug" id="drug-bar"></div></div>
+          <span class="cd-bar-val mono" id="drug-cd">—</span>
+        </div>
+        <div class="cd-bar-row">
+          <span class="cd-bar-key">BO</span>
+          <div class="cd-bar"><div class="cd-bar-fill cd-booster" id="booster-bar"></div></div>
+          <span class="cd-bar-val mono" id="booster-cd">—</span>
+        </div>
+        <div class="cd-bar-row">
+          <span class="cd-bar-key">ME</span>
+          <div class="cd-bar"><div class="cd-bar-fill cd-medical" id="medical-bar"></div></div>
+          <span class="cd-bar-val mono" id="medical-cd">—</span>
+        </div>
+      </div>
+
+      <!-- Travel -->
+      <div class="cell cell-travel" id="cell-travel">
+        <div class="cell-label">TRAVEL</div>
+        <div class="cell-value" id="travel-dest">—</div>
+        <div class="travel-eta">
+          <span id="travel-eta" class="mono">—</span>
+        </div>
+      </div>
+
+      <!-- Chain (YOU + ENEMY dual rows with timers) -->
+      <div class="cell cell-chain" id="cell-chain">
+        <div class="cell-label">CHAIN</div>
+        <div class="chain-dual">
+          <div class="chain-row-item chain-you">
+            <span class="chain-row-label">YOU</span>
+            <span class="chain-row-count mono" id="chain-count">0</span>
+            <span class="chain-row-timer mono" id="chain-window">—</span>
+          </div>
+          <div class="chain-row-item chain-enemy" id="chain-enemy-row">
+            <span class="chain-row-label">ENEMY</span>
+            <span class="chain-row-count mono" id="enemy-chain-count">—</span>
+            <span class="chain-row-timer mono" id="enemy-chain-timer">—</span>
+          </div>
+        </div>
+        <div class="chain-bar"><div class="chain-bar-fill" id="chain-bar-fill"></div></div>
+        <div class="chain-tier">next: <span id="chain-next-tier">10</span></div>
+      </div>
+
+      <!-- Ranked war (with template) -->
+      <div class="cell cell-war" id="cell-war">
+        <div class="cell-label">
+          RANKED WAR <span class="war-template" id="war-template">—</span>
+        </div>
+        <div class="war-row">
+          <div class="war-side war-us">
+            <div class="war-name" id="war-us-name">—</div>
+            <div class="war-score mono" id="war-us-score">0</div>
+          </div>
+          <div class="war-vs">vs</div>
+          <div class="war-side war-them">
+            <div class="war-score mono" id="war-them-score">0</div>
+            <div class="war-name" id="war-them-name">—</div>
+          </div>
+        </div>
+        <div class="war-bar">
+          <div class="war-bar-us" id="war-bar-us"></div>
+          <div class="war-bar-them" id="war-bar-them"></div>
+        </div>
+        <div class="war-timer">ends in: <span id="war-ends" class="mono">—</span></div>
+      </div>
+
+      <!-- Quick access: items / travel / faction -->
+      <div class="cell cell-quick">
+        <div class="cell-label">QUICK</div>
+        <div class="quick-buttons">
+          <button class="quick-btn" data-url="https://www.torn.com/item.php" title="Items">Items</button>
+          <button class="quick-btn" data-url="https://www.torn.com/page.php?sid=travel" title="Travel">Travel</button>
+          <button class="quick-btn" data-url="https://www.torn.com/factions.php?step=your" title="Faction">Faction</button>
+        </div>
+      </div>
+
+      <!-- Controls -->
+      <div class="cell cell-controls">
+        <div class="status-pill" id="status-pill">
+          <span class="dot" id="status-dot"></span>
+          <span id="status-text">No key</span>
+        </div>
+        <button id="btn-refresh" class="btn" title="Refresh now">Refresh</button>
+        <button id="btn-settings" class="btn btn-ghost" title="Settings">Settings</button>
+      </div>
+    </div>
+
+    <!-- News ticker (faction headlines) -->
+    <div id="news-ticker" class="news-ticker">
+      <span class="news-ticker-label">NEWS</span>
+      <div class="news-ticker-scroll">
+        <span id="news-ticker-content" class="news-ticker-content">Loading faction news…</span>
+      </div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast" class="toast hidden"></div>
+
+    <!-- Chain alarm flash overlay -->
+    <div id="chain-alarm-overlay" class="chain-alarm-overlay hidden">
+      <div class="chain-alarm-text">
+        CHAIN WINDOW
+        <span id="chain-alarm-seconds">0s</span>
+      </div>
+    </div>
+
+    <script src="panel.js"></script>
+  </body>
+</html>
