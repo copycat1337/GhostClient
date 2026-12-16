@@ -15,6 +15,7 @@
     'show-chain',
     'show-war',
     'show-news',
+    'show-urlBar',
     'alarm-enabled',
     'alarm-sound',
     'alarm-visual',
@@ -45,6 +46,7 @@
       toggles['show-chain'].checked = !!s.show.chain;
       toggles['show-war'].checked = !!s.show.war;
       toggles['show-news'].checked = !!s.show.news;
+      toggles['show-urlBar'].checked = !!s.show.urlBar;
     }
     if (s.chainAlarm) {
       toggles['alarm-enabled'].checked = !!s.chainAlarm.enabled;
@@ -75,6 +77,7 @@
         chain: toggles['show-chain'].checked,
         war: toggles['show-war'].checked,
         news: toggles['show-news'].checked,
+        urlBar: toggles['show-urlBar'].checked,
       },
       chainAlarm: {
         enabled: toggles['alarm-enabled'].checked,

@@ -130,16 +130,25 @@
           <span id="status-text">No key</span>
         </div>
         <button id="btn-refresh" class="btn" title="Refresh now">Refresh</button>
+        <button id="btn-dashboard" class="btn" title="Dashboard HQ">HQ</button>
         <button id="btn-settings" class="btn btn-ghost" title="Settings">Settings</button>
       </div>
     </div>
 
-    <!-- News ticker (faction headlines) -->
+    <!-- News ticker (faction headlines) — neon green -->
     <div id="news-ticker" class="news-ticker">
       <span class="news-ticker-label">NEWS</span>
       <div class="news-ticker-scroll">
         <span id="news-ticker-content" class="news-ticker-content">Loading faction news…</span>
       </div>
+    </div>
+
+    <!-- Tab bar with URL field -->
+    <div id="tab-bar" class="tab-bar">
+      <div id="tab-list" class="tab-list"></div>
+      <button id="btn-new-tab" class="tab-new" title="New tab">+</button>
+      <button id="split-btn" class="tab-split" title="Toggle split view">Split</button>
+      <input type="text" id="url-field" class="url-field" placeholder="https://www.torn.com/…" spellcheck="false" />
     </div>
 
     <!-- Toast -->

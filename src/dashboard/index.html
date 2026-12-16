@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self';" />
+    <title>Dashboard HQ</title>
+    <link rel="stylesheet" href="dashboard.css" />
+  </head>
+  <body>
+    <div class="dash-header">
+      <h1>Dashboard HQ</h1>
+      <button id="btn-refresh" class="dash-btn">Refresh</button>
+    </div>
+    <div id="dash-content" class="dash-content">
+      <div class="dash-loading">Loading personal stats…</div>
+    </div>
+    <div id="dash-error" class="dash-error hidden"></div>
+    <script src="dashboard.js"></script>
+  </body>
+</html>
