@@ -106,17 +106,23 @@ let chainWindowWarned = false;
 let travelInProgress = false;
 let lastTravelEndedNotified = false;
 
-const USER_SCRIPTS_DIR = path.join(__dirname, 'scripts');
+const USER_SCRIPTS_DIR = app.isPackaged
+  ? path.join(process.resourcesPath, 'scripts')
+  : path.join(__dirname, 'scripts');
 let userScripts = [];
 
 function loadUserScripts() {
   try {
-    fs.mkdirSync(USER_SCRIPTS_DIR, { recursive: true });
+    if (!app.isPackaged) {
+      fs.mkdirSync(USER_SCRIPTS_DIR, { recursive: true });
+    }
     userScripts = fs
       .readdirSync(USER_SCRIPTS_DIR)
       .filter((f) => f.endsWith('.js'))
       .sort();
-  } catch {
+    console.log('[user-scripts] loaded', userScripts.length, 'from', USER_SCRIPTS_DIR);
+  } catch (e) {
+    console.error('[user-scripts] failed to load from', USER_SCRIPTS_DIR, ':', e.message);
     userScripts = [];
   }
 }
