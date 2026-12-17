@@ -103,6 +103,7 @@ let refreshTimer = null;
 let lastChainCount = null;
 let lastWarEndedNotified = false;
 let chainWindowWarned = false;
+let chainDiedNotified = false;
 let travelInProgress = false;
 let lastTravelEndedNotified = false;
 
@@ -261,14 +262,19 @@ function setupTornViewHandlers(view) {
   // Google blocks OAuth in embedded webviews for security, so those MUST
   // open in the default browser. Everything else (google.com, wiki, etc.)
   // loads inside the panel so the user can browse without leaving the app.
-  view.webContents.setWindowOpenHandler(({ url }) => {
+  view.webContents.setWindowOpenHandler(({ url, disposition }) => {
     if (isAuthUrl(url)) {
       // OAuth → OS browser
       shell.openExternal(url);
       return { action: 'deny' };
     }
-    // All other URLs (including non-torn) load in this tab
-    view.webContents.loadURL(url);
+    // target="_blank" / window.open → new app tab (background if foreground-tab)
+    if (disposition === 'new-window' || disposition === 'foreground-tab') {
+      createTab({ url, activate: disposition === 'new-window' });
+    } else {
+      // Same-tab navigation (e.g. window.location = ...)
+      view.webContents.loadURL(url);
+    }
     return { action: 'deny' };
   });
 
@@ -291,10 +297,34 @@ function setupTornViewHandlers(view) {
     }
   });
 
-  // Context menu (Copy / Paste / Cut)
+  // Context menu (Copy / Paste / Cut + link actions)
   view.webContents.on('context-menu', (_e, params) => {
+    const template = [];
+
+    if (params.linkURL) {
+      template.push({
+        label: 'Open link in new tab',
+        click: () => {
+          createTab({ url: params.linkURL, activate: false });
+        },
+      });
+      template.push({
+        label: 'Open link in new window',
+        click: () => shell.openExternal(params.linkURL),
+      });
+      template.push({ type: 'separator' });
+    }
+
     if (params.isEditable || params.selectionText) {
-      standardContextMenu.popup(mainWindow);
+      template.push({ role: 'cut', label: 'Cut' });
+      template.push({ role: 'copy', label: 'Copy' });
+      template.push({ role: 'paste', label: 'Paste' });
+      template.push({ type: 'separator' });
+      template.push({ role: 'selectAll', label: 'Select All' });
+    }
+
+    if (template.length > 0) {
+      Menu.buildFromTemplate(template).popup(mainWindow);
     }
   });
 
@@ -314,6 +344,7 @@ function createTab(options) {
   const opts = typeof options === 'string' ? { url: options } : (options || {});
   const tabType = opts.type || 'browser';
   const id = nextTabId();
+  const prevActive = activeTabId;
 
   // Pick the right preload for the tab type.
   const preloadFile =
@@ -342,7 +373,6 @@ function createTab(options) {
     view.webContents.on('did-finish-load', () => {
       if (settings) view.webContents.send('settings-updated', settings);
     });
-    // Context menu for copy/paste inside settings
     view.webContents.on('context-menu', (_e, params) => {
       if (params.isEditable || params.selectionText) {
         standardContextMenu.popup(mainWindow);
@@ -369,7 +399,14 @@ function createTab(options) {
     url: opts.url || TORN_URL,
     type: tabType,
   });
-  activeTabId = id;
+
+  // Only steal focus if requested (default true for explicit creates).
+  if (opts.activate !== false) {
+    activeTabId = id;
+  } else if (prevActive && tabs.find((t) => t.id === prevActive)) {
+    activeTabId = prevActive;
+  }
+
   layoutViews();
   sendTabList();
   sendActiveTabUrl();
@@ -491,6 +528,44 @@ function sendTabList() {
 function activeTornView() {
   const tab = tabs.find((t) => t.id === activeTabId);
   return tab ? tab.view : null;
+}
+
+async function scrapeEnemyFactionId() {
+  const av = activeTornView();
+  if (!av || av.webContents.isDestroyed()) return null;
+  try {
+    const result = await av.webContents.executeJavaScript(`
+      (function () {
+        const parse = (a) => {
+          try { return new URL(a.href, 'https://www.torn.com').searchParams.get('ID'); }
+          catch (e) { return null; }
+        };
+        const all = [];
+        for (const list of document.querySelectorAll('ul.members-list')) {
+          const a = list.querySelector("a[href^='/factions.php']");
+          if (!a) continue;
+          const id = parse(a);
+          if (id) all.push({ id: Number(id), isYou: !!list.querySelector('li.your') });
+        }
+        let yourId = null;
+        for (const entry of all) {
+          if (entry.isYou) { yourId = entry.id; break; }
+        }
+        const enemy = all.find((entry) => !entry.isYou);
+        return { yourId, enemyId: enemy ? enemy.id : null, allIds: all.map((e) => e.id) };
+      })();
+    `, true);
+    console.log('[enemy-chain] DOM scrape result:', JSON.stringify(result));
+    if (result && result.enemyId) return result.enemyId;
+    // Fallback: pick any ID that isn't userFactionId
+    if (result && Array.isArray(result.allIds)) {
+      const enemy = result.allIds.find((id) => Number(id) !== Number(userFactionId));
+      return enemy ? Number(enemy) : null;
+    }
+  } catch (e) {
+    console.error('[enemy-chain] DOM scrape failed:', e.message);
+  }
+  return null;
 }
 
 function createMainWindow() {
@@ -627,9 +702,14 @@ function openDashboard() {
 function tornGet(selections, idParam = '', extraParams = '') {
   return new Promise((resolve, reject) => {
     if (!apiKey) return reject(new Error('No API key set'));
-    const idPart = idParam ? `id=${idParam}&` : '';
     const extra = extraParams ? `&${extraParams}` : '';
-    const url = `https://api.torn.com/faction/?${idPart}selections=${selections}&key=${apiKey}${extra}`;
+    // Use the PATH form (/faction/{id}?selections=...) — matches the userscript
+    // and is reliable for cross-faction chain reads. The query form (?id=...)
+    // can return your own faction's data when combined with cache-busters.
+    const base = idParam
+      ? `https://api.torn.com/faction/${encodeURIComponent(idParam)}`
+      : `https://api.torn.com/faction/`;
+    const url = `${base}?selections=${selections}&key=${encodeURIComponent(apiKey)}&timestamp=${Date.now()}${extra}`;
     const req = https.get(url, (res) => {
       let body = '';
       res.on('data', (c) => (body += c));
@@ -983,6 +1063,33 @@ async function fetchWarData() {
     }
     if (out.chain.secondsLeft === 0) chainWindowWarned = false;
 
+    if (
+      c.current > 0 &&
+      out.chain.secondsLeft === 0 &&
+      out.chain.cooldownLeft > 0 &&
+      !chainDiedNotified
+    ) {
+      chainDiedNotified = true;
+      showNotification('Chain ended', `Your ${c.current}-chain died.`);
+    }
+    if (c.current === 0 || out.chain.secondsLeft > 0) {
+      chainDiedNotified = false;
+    }
+
+    // Notify once when our chain window expires and the chain dies.
+    if (
+      c.current > 0 &&
+      out.chain.secondsLeft === 0 &&
+      out.chain.cooldownLeft > 0 &&
+      !chainDiedNotified
+    ) {
+      chainDiedNotified = true;
+      showNotification('Chain ended', `Your ${c.current}-chain died.`);
+    }
+    if (c.current === 0 || out.chain.secondsLeft > 0) {
+      chainDiedNotified = false;
+    }
+
     if (lastChainCount !== null && c.current > lastChainCount) {
       for (const t of tiers) {
         if (lastChainCount < t && c.current >= t) {
@@ -1055,12 +1162,15 @@ async function fetchWarData() {
         if (ours && opp) {
           const endsAt = liveWar.end || 0;
                     // ----- War template / type via v2 /faction/rankedwars (latest only) -----
-          let warType = 'Tug of War';
+                    let warType = 'Tug of War';
           try {
+            const rwCtrl = new AbortController();
+            const rwTimer = setTimeout(() => rwCtrl.abort(), 8000);
             const rwRes = await fetch(
               `https://api.torn.com/v2/faction/rankedwars?key=${encodeURIComponent(apiKey)}`,
-              { headers: { Accept: 'application/json' } }
+              { headers: { Accept: 'application/json' }, signal: rwCtrl.signal }
             );
+            clearTimeout(rwTimer);
             const rwData = await rwRes.json();
             const list = rwData && Array.isArray(rwData.rankedwars) ? rwData.rankedwars : [];
             if (list.length > 0) {
@@ -1080,17 +1190,25 @@ async function fetchWarData() {
             // fall back to default 'Tug of War'
           }
 
+          const startedAt = Number(liveWar.start) || 0;
+          const endedAt = Number(endsAt) || 0;
+          const isEnded = endedAt > 0 && endedAt <= now;
+          const elapsedSeconds = startedAt ? Math.max(0, now - startedAt) : 0;
+
           out.war = {
             warId: liveWar.id || liveWar.war_id,
-            start: liveWar.start,
-            endsAt,
-            secondsLeft: endsAt ? Math.max(0, endsAt - now) : 0,
+            start: startedAt,
+            endsAt: endedAt,
+            // When Torn has no scheduled end (end === 0), the war is ongoing.
+            secondsLeft: endedAt > now ? endedAt - now : 0,
+            elapsedSeconds,
+            warState: isEnded ? 'ended' : endedAt ? 'ending' : 'ongoing',
             warType: String(warType),
             our: { name: ours.name, score: ours.score || 0, faction_id: ours.id },
             opp: { name: opp.name, score: opp.score || 0, faction_id: opp.id },
           };
 
-          if (out.war.secondsLeft === 0 && !lastWarEndedNotified) {
+          if (isEnded && !lastWarEndedNotified) {
             lastWarEndedNotified = true;
             const winner =
               out.war.our.score > out.war.opp.score
@@ -1099,34 +1217,56 @@ async function fetchWarData() {
                 ? `${out.war.opp.name} won`
                 : 'It was a tie';
             showNotification(
-              'Ranked war ended',
+              'Chain ended',
               `${winner} (${out.war.our.score}–${out.war.opp.score}).`,
             );
           }
-          if (out.war.secondsLeft > 0) lastWarEndedNotified = false;
+          if (!isEnded) lastWarEndedNotified = false;
         }
       }
     }
   }
 
-  // ----- Enemy faction chain (when at ranked war) -----
-  // Fetches the opponent faction's chain data so the panel can display both
-  // chains side by side — like the Torn Chain Watcher userscript, but built
-  // into the panel. Uses the same /faction/?selections=chain endpoint.
+  // ----- Enemy faction chain -----
   out.enemyChain = null;
-  if (out.war && out.war.opp && out.war.opp.faction_id) {
+  console.log('[war-debug] userFactionId =', userFactionId);
+  console.log('[war-debug] out.war =', JSON.stringify(out.war));
+
+  // Prefer the DOM scrape (matches the userscript and works even when the
+  // rankedwars API response is empty/stale). Fall back to the war object.
+  let oppFactionId = await scrapeEnemyFactionId();
+  console.log('[war-debug] oppFactionId (from DOM) =', oppFactionId);
+
+  if (!oppFactionId || oppFactionId === Number(userFactionId)) {
+    const warOpp =
+      out.war && out.war.opp && out.war.opp.faction_id != null
+        ? Number(out.war.opp.faction_id)
+        : null;
+    console.log('[war-debug] oppFactionId (from war) =', warOpp);
+    if (warOpp && warOpp !== Number(userFactionId)) {
+      oppFactionId = warOpp;
+    }
+  }
+
+  if (oppFactionId && oppFactionId !== Number(userFactionId)) {
     try {
-      const enemyData = await tornGet('chain', String(out.war.opp.faction_id));
-      if (enemyData && enemyData.chain && typeof enemyData.chain.current === 'number') {
-        const ec = enemyData.chain;
+      const enemyData = await tornGet('chain', String(oppFactionId));
+      console.log(
+        '[enemy-chain] faction', oppFactionId,
+        '| enemy chain:', JSON.stringify(enemyData && enemyData.chain),
+        '| own chain:', JSON.stringify(out.chain),
+      );
+      const ec = enemyData && enemyData.chain;
+      if (ec && typeof ec.current === 'number') {
         const eNow = Math.floor(Date.now() / 1000);
         const eEnd = normalizeChainTimestamp(ec.end || ec.timeout, eNow);
         const eCooldown = normalizeChainTimestamp(ec.cooldown, eNow);
         out.enemyChain = {
-          factionId: out.war.opp.faction_id,
-          factionName: out.war.opp.name,
+          factionId: oppFactionId,
+          factionName: (out.war && out.war.opp && out.war.opp.name) || 'Enemy',
           current: ec.current || 0,
           max: ec.maximum || ec.max || 0,
+          modifier: ec.modifier || 0,
           timeoutAt: eEnd,
           cooldownUntil: eCooldown,
           secondsLeft: eEnd ? Math.max(0, eEnd - eNow) : 0,
@@ -1134,9 +1274,11 @@ async function fetchWarData() {
         };
       }
     } catch (e) {
-      // Enemy chain fetch is best-effort; silently ignore errors.
+      console.error('[enemy-chain] fetch failed for faction', oppFactionId, ':', e.message);
       out.enemyChain = null;
     }
+  } else {
+    console.log('[war-debug] skipping enemy chain fetch — oppFactionId invalid or equals own faction');
   }
 
   out.show = { ...settings.show };
@@ -1144,10 +1286,13 @@ async function fetchWarData() {
   // ----- Faction headlines (v2 API for the ticker) -----
   out.headlines = [];
   try {
+    const hCtrl = new AbortController();
+    const hTimer = setTimeout(() => hCtrl.abort(), 8000);
     const res = await fetch(
       `https://api.torn.com/v2/faction/headlines?key=${encodeURIComponent(apiKey)}`,
-      { headers: { Accept: 'application/json' } }
+      { headers: { Accept: 'application/json' }, signal: hCtrl.signal }
     );
+    clearTimeout(hTimer);
     const data = await res.json();
     if (data && Array.isArray(data.headlines)) {
       out.headlines = data.headlines.map((n) => ({
@@ -1670,6 +1815,7 @@ ipcMain.handle('api-key:set', async (_evt, newKey) => {
   lastChainCount = null;
   lastWarEndedNotified = false;
   chainWindowWarned = false;
+  chainDiedNotified = false;
   travelInProgress = false;
   lastTravelEndedNotified = false;
   startRefreshLoop();

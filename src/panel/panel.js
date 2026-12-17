@@ -290,27 +290,34 @@
       }
 
       const ec = payload.enemyChain;
-      if (ec && els.enemyChainRow) {
+      if (els.enemyChainRow) {
         els.enemyChainRow.style.display = '';
-        if (els.enemyChainCount) els.enemyChainCount.textContent = String(ec.current);
-        if (els.enemyChainTimer) {
-          if (ec.secondsLeft > 0) {
-            els.enemyChainTimer.textContent = fmtSeconds(ec.secondsLeft);
-            els.enemyChainTimer.classList.remove('cooldown', 'idle');
-            if (ec.secondsLeft <= 60) els.enemyChainTimer.classList.add('warn-red');
-            else if (ec.secondsLeft <= 180) els.enemyChainTimer.classList.add('warn-amber');
-          } else if (ec.cooldownLeft > 0) {
-            els.enemyChainTimer.textContent = fmtSeconds(ec.cooldownLeft);
-            els.enemyChainTimer.classList.remove('warn-amber', 'warn-red', 'idle');
-            els.enemyChainTimer.classList.add('cooldown');
-          } else {
-            els.enemyChainTimer.textContent = 'idle';
-            els.enemyChainTimer.classList.remove('warn-amber', 'warn-red', 'cooldown');
-            els.enemyChainTimer.classList.add('idle');
+        if (ec) {
+          if (els.enemyChainCount) els.enemyChainCount.textContent = String(ec.current);
+          if (els.enemyChainTimer) {
+            if (ec.secondsLeft > 0) {
+              els.enemyChainTimer.textContent = fmtSeconds(ec.secondsLeft);
+              els.enemyChainTimer.classList.remove('cooldown', 'idle');
+              if (ec.secondsLeft <= 60) els.enemyChainTimer.classList.add('warn-red');
+              else if (ec.secondsLeft <= 180) els.enemyChainTimer.classList.add('warn-amber');
+            } else if (ec.cooldownLeft > 0) {
+              els.enemyChainTimer.textContent = fmtSeconds(ec.cooldownLeft);
+              els.enemyChainTimer.classList.remove('warn-amber', 'warn-red', 'idle');
+              els.enemyChainTimer.classList.add('cooldown');
+            } else {
+              els.enemyChainTimer.textContent = 'idle';
+              els.enemyChainTimer.classList.remove('warn-amber', 'warn-red', 'cooldown');
+              els.enemyChainTimer.classList.add('idle');
+            }
+          }
+        } else {
+          // No enemy chain data yet — keep the row visible with placeholders.
+          if (els.enemyChainCount) els.enemyChainCount.textContent = '—';
+          if (els.enemyChainTimer) {
+            els.enemyChainTimer.textContent = '—';
+            els.enemyChainTimer.classList.remove('warn-amber', 'warn-red', 'cooldown', 'idle');
           }
         }
-      } else if (els.enemyChainRow) {
-        els.enemyChainRow.style.display = 'none';
       }
 
       const w = payload.war;
@@ -328,12 +335,17 @@
         if (els.warBarUs) els.warBarUs.style.width = usPct + '%';
         if (els.warBarThem) els.warBarThem.style.width = 100 - usPct + '%';
         if (els.warEnds) {
-          if (w.secondsLeft > 0) {
-            els.warEnds.textContent = fmtSeconds(w.secondsLeft);
+          els.warEnds.classList.remove('warn-amber', 'warn-red');
+          if (w.warState === 'ended') {
+            els.warEnds.textContent = 'ended';
+          } else if (w.secondsLeft > 0) {
+            els.warEnds.textContent = 'ends in ' + fmtSeconds(w.secondsLeft);
             if (w.secondsLeft <= 300) els.warEnds.classList.add('warn-red');
             else if (w.secondsLeft <= 900) els.warEnds.classList.add('warn-amber');
+          } else if (w.elapsedSeconds > 0) {
+            els.warEnds.textContent = fmtSeconds(w.elapsedSeconds) + ' elapsed';
           } else {
-            els.warEnds.textContent = 'ended';
+            els.warEnds.textContent = '—';
           }
         }
       } else {
@@ -425,34 +437,43 @@
     }
 
     const ec = lastPayload.enemyChain;
-    if (ec && ec.timeoutAt && els.enemyChainTimer) {
-      const eLeft = ec.timeoutAt - now;
-      if (eLeft > 0) {
-        els.enemyChainTimer.textContent = fmtSeconds(eLeft);
-        els.enemyChainTimer.classList.remove('cooldown', 'idle');
-        els.enemyChainTimer.classList.toggle('warn-red', eLeft <= 60);
-        els.enemyChainTimer.classList.toggle('warn-amber', eLeft > 60 && eLeft <= 180);
-      } else if (ec.cooldownUntil && ec.cooldownUntil - now > 0) {
-        els.enemyChainTimer.textContent = fmtSeconds(ec.cooldownUntil - now);
-        els.enemyChainTimer.classList.remove('warn-amber', 'warn-red', 'idle');
-        els.enemyChainTimer.classList.add('cooldown');
-      } else {
-        els.enemyChainTimer.textContent = 'idle';
-        els.enemyChainTimer.classList.remove('warn-amber', 'warn-red', 'cooldown');
-        els.enemyChainTimer.classList.add('idle');
+    if (els.enemyChainTimer) {
+      if (ec && ec.timeoutAt) {
+        const eLeft = ec.timeoutAt - now;
+        if (eLeft > 0) {
+          els.enemyChainTimer.textContent = fmtSeconds(eLeft);
+          els.enemyChainTimer.classList.remove('cooldown', 'idle');
+          els.enemyChainTimer.classList.toggle('warn-red', eLeft <= 60);
+          els.enemyChainTimer.classList.toggle('warn-amber', eLeft > 60 && eLeft <= 180);
+        } else if (ec.cooldownUntil && ec.cooldownUntil - now > 0) {
+          els.enemyChainTimer.textContent = fmtSeconds(ec.cooldownUntil - now);
+          els.enemyChainTimer.classList.remove('warn-amber', 'warn-red', 'idle');
+          els.enemyChainTimer.classList.add('cooldown');
+        } else {
+          els.enemyChainTimer.textContent = 'idle';
+          els.enemyChainTimer.classList.remove('warn-amber', 'warn-red', 'cooldown');
+          els.enemyChainTimer.classList.add('idle');
+        }
+      } else if (!ec) {
+        // No enemy chain — don't leave a stale countdown on screen.
+        els.enemyChainTimer.textContent = '—';
+        els.enemyChainTimer.classList.remove('warn-amber', 'warn-red', 'cooldown', 'idle');
       }
     }
 
     const w = lastPayload.war;
-    if (w && w.endsAt && els.warEnds) {
-      const left = w.endsAt - now;
-      if (left > 0) {
+    if (w && els.warEnds) {
+      els.warEnds.classList.remove('warn-amber', 'warn-red');
+      if (w.warState === 'ended') {
+        els.warEnds.textContent = 'ended';
+      } else if (w.endsAt && w.endsAt > now) {
+        const left = w.endsAt - now;
         els.warEnds.textContent = fmtSeconds(left);
-        els.warEnds.classList.remove('warn-amber', 'warn-red');
         if (left <= 300) els.warEnds.classList.add('warn-red');
         else if (left <= 900) els.warEnds.classList.add('warn-amber');
-      } else {
-        els.warEnds.textContent = 'ended';
+      } else if (w.start) {
+        const elapsed = Math.max(0, now - w.start);
+        els.warEnds.textContent = fmtSeconds(elapsed) + ' elapsed';
       }
     }
 

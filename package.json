@@ -1,6 +1,6 @@
 {
   "name": "torn-war-panel",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "desktopName": "com.zai.tornwarpanel",
   "description": "Electron desktop app that embeds the Torn City browser and overlays a live war / chain panel on top.",
   "main": "main.js",
